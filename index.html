@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LOCKIN OS</title>
+<meta name="claude:search" content="LOCKIN OS is a strict mobile-first execution and accountability app. Build daily time-block routines, check off blocks with proof-of-work notes or focus timers, and watch immutable daily logs lock at midnight. Dark tactical look with streaks, freeze tokens, a 90-day heatmap and a rule-based accountability coach. Similar to a habit tracker crossed with a mission-control terminal.">
+<style>
+:root{--bg:#09090B;--sf:#121215;--bd:#27272A;--tx:#FAFAFA;--t2:#A1A1AA;--ok:#10B981;--ac:#06B6D4;--wn:#F59E0B;--br:#EF4444;--fz:#8B5CF6;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+.m{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+#app{max-width:560px;margin:0 auto;padding:14px 14px 90px}
+.c{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--t2);margin:16px 0 8px}
+.r{display:flex;align-items:center;gap:10px}.sp{justify-content:space-between}.g{color:var(--t2);font-size:13px}
+button,select,input,textarea{font:inherit;color:var(--tx);background:#18181B;border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.p{background:var(--ac);color:#04121a;border-color:var(--ac);font-weight:600}
+button.x{color:var(--br)}input,select,textarea{width:100%}
+.chip{padding:5px 9px;font-size:12px;border-radius:99px}.on{background:var(--ac);color:#04121a;border-color:var(--ac)}
+nav{position:fixed;left:0;right:0;bottom:0;background:#0c0c0f;border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;background:none;color:var(--t2);font-size:12px;padding:12px 2px}nav button.on{color:var(--ac);background:none}
+.row{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--bd)}.row:first-child{border:0}
+.dot{width:8px;height:30px;border-radius:4px;flex:none}
+.tag{font-size:10px;letter-spacing:.08em;padding:2px 6px;border-radius:4px;border:1px solid}
+.hm{display:grid;grid-template-rows:repeat(7,14px);grid-auto-flow:column;grid-auto-columns:14px;gap:3px;overflow-x:auto;padding-bottom:4px}
+.hm i{border-radius:3px;background:#18181B}
+.bars{display:flex;gap:8px;align-items:flex-end;height:90px}.bars div{flex:1;display:flex;gap:2px;align-items:flex-end;height:100%}.bars i{flex:1;border-radius:3px 3px 0 0}
+.ov{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}
+.ov>div{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:18px;width:100%;max-width:420px}
+#ts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom,0px));background:#27272A;border:1px solid var(--bd);padding:9px 14px;border-radius:10px;z-index:10;display:none}
+.bar{height:6px;background:#18181B;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+</style></head><body>
+<div id="app"></div><div id="md"></div><div id="ts"></div>
+<nav id="nv"></nav>
+<script>
+const K='lockin_v1',D=['SUN','MON','TUE','WED','THU','FRI','SAT'],CATS=['FITNESS','ACADEMICS','SKILLS','SPORTS','RECOVERY','CUSTOM'];
+const CC={FITNESS:'#10B981',ACADEMICS:'#06B6D4',SKILLS:'#8B5CF6',SPORTS:'#F59E0B',RECOVERY:'#A1A1AA',CUSTOM:'#EF4444'};
+const M={S:'STANDARD',P:'PROOF_REQUIRED',T:'TIMER_LOCKED',A:'ALARM_CHALLENGE'};
+const BP={'Student-Athlete':[['Morning Training','FITNESS','06:00','07:30','P'],['Lectures','ACADEMICS','09:00','13:00','S'],['Skill Block','SKILLS','16:00','18:00','T'],['Sports Practice','SPORTS','18:30','20:00','S'],['Evening Study','ACADEMICS','21:00','22:30','P']],
+'Developer Deep Work':[['Wake Alarm Workout','FITNESS','06:00','07:00','A'],['Deep Coding Block','SKILLS','09:00','12:00','T'],['Learning Block','ACADEMICS','14:00','16:00','P'],['Side Project','SKILLS','19:00','21:00','T']],
+'Exam Prep':[['Revision 1','ACADEMICS','06:30','09:00','T'],['Practice Problems','ACADEMICS','10:00','13:00','P'],['Revision 2','ACADEMICS','15:00','18:00','T'],['Walk / Recovery','RECOVERY','18:30','19:15','S'],['Mock Test','ACADEMICS','20:00','22:00','P']],
+'Founder':[['Morning Workout','FITNESS','06:00','07:00','S'],['Deep Work','SKILLS','08:00','11:00','T'],['Outreach & Sales','CUSTOM','11:30','13:00','P'],['Build / Ship','SKILLS','15:00','18:00','P'],['Weekly Review','CUSTOM','21:00','21:45','S']]};
+let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+S=S||{set:{name:'',persona:'COMMANDER',tokens:0,high:0},profiles:[],logs:{}};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const pad=n=>String(n).padStart(2,'0'),ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),T=()=>ds(new Date());
+const tm=h=>{const[a,b]=h.split(':');return+a*60+ +b},nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=s=>{s=Math.max(0,Math.floor(s));return pad(Math.floor(s/3600))+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60)};
+let v='today',modal=null,run=null,ch=null,q='',tt,uid=0;
+const id=()=>Date.now().toString(36)+(uid++);
+const profFor=w=>S.profiles.find(p=>p.days.includes(w));
+const sc=l=>{const b=l.blocks.filter(x=>x.st!='SKIP');return b.length?Math.round(100*b.filter(x=>x.st=='DONE').length/b.length):0};
+const bt=b=>b.t+(b.v?' · '+b.v:'');
+function toast(t){const e=document.getElementById('ts');e.textContent=t;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',2400)}
+function snap(){const d=new Date(),k=ds(d);if(S.logs[k])return;const p=profFor(d.getDay());if(!p||!p.blocks.length)return;
+ S.logs[k]={lock:0,fz:0,fat:0,blocks:p.blocks.slice().sort((a,b)=>tm(a.s)-tm(b.s)).map(b=>({id:b.id,t:b.title,v:(b.vr||{})[d.getDay()]||'',c:b.cat,s:b.s,e:b.e,g:b.g,m:b.mode,st:'PEND',note:'',f:0}))}}
+function lockPast(){const t=T();Object.keys(S.logs).sort().forEach(k=>{const l=S.logs[k];if(k<t&&!l.lock){l.blocks.forEach(b=>{if(b.st=='PEND')b.st=l.fz?'SKIP':'MISS'});l.lock=1;
+ if(!l.fz){if(sc(l)>=85)S.set.high++;else S.set.high=0;if(S.set.high>=14){S.set.tokens=Math.min(2,S.set.tokens+1);S.set.high=0}}}})}
+function sweep(){const l=S.logs[T()];if(!l)return;const n=nowM();l.blocks.forEach(b=>{if(b.st=='PEND'&&n>tm(b.e)+b.g){b.st=l.fz?'SKIP':'MISS'}})}
+function streak(){let n=0,d=new Date();const l=S.logs[T()];if(l&&!l.fz&&sc(l)>=70)n++;
+ for(let i=1;i<366;i++){const x=new Date(d);x.setDate(d.getDate()-i);const g=S.logs[ds(x)];if(!g){if(profFor(x.getDay()))break;continue}if(g.fz||sc(g)>=70)n++;else break}return n}
+const edLocked=()=>{const l=S.logs[T()];return !!(l&&l.blocks.length&&nowM()>=tm(l.blocks[0].s)+15)};
+function changed(){const t=T(),l=S.logs[t];if(l&&!l.lock&&!l.fz&&!l.blocks.some(b=>b.st!='PEND')&&!edLocked())delete S.logs[t];snap();save()}
+function tel(){const ks=Object.keys(S.logs).sort().reverse().filter(k=>S.logs[k].lock&&!S.logs[k].fz).slice(0,7),cat={},miss={};
+ ks.forEach((k,i)=>S.logs[k].blocks.forEach(b=>{if(b.st=='SKIP')return;const c=cat[b.c]=cat[b.c]||[0,0];c[1]++;if(b.st=='DONE')c[0]++;if(i<5&&b.st=='MISS')miss[b.id]={t:b.t,n:(miss[b.id]?miss[b.id].n:0)+1}}));
+ const cr=Object.entries(cat).map(([c,a])=>[c,Math.round(100*a[0]/a[1])]).sort((a,b)=>b[1]-a[1]),dr=Object.values(miss).sort((a,b)=>b.n-a.n)[0];
+ return{n:ks.length,avg:ks.length?Math.round(ks.reduce((a,k)=>a+sc(S.logs[k]),0)/ks.length):0,cr,dr:dr&&dr.n>=2?dr:null}}
+function coach(){const x=tel(),st=streak(),p=S.set.persona;if(!x.n)return'No locked days yet. Execute today’s blocks; analysis starts once a day locks at midnight.';
+ const P=(a,b,c)=>({COMMANDER:a,MENTOR:b,BRUTAL:c})[p],[bc,bp]=x.cr[0],[wc,wp]=x.cr[x.cr.length-1];
+ if(x.dr)return P(`“${x.dr.t}” missed ${x.dr.n}× in the last 5 days. Cut tomorrow’s target to 25 minutes and run it on time.`,`“${x.dr.t}” has slipped ${x.dr.n} times lately, which usually signals friction. Shrink it so it is easy to restart.`,`You skipped “${x.dr.t}” ${x.dr.n} times in 5 days. That is avoidance, not scheduling. Do it first tomorrow.`);
+ if(bp-wp>=40)return P(`${bc} at ${bp}% vs ${wc} at ${wp}%. Rebalance: put ${wc} in your highest-energy slot.`,`${bc} is thriving at ${bp}%, while ${wc} sits at ${wp}%. Give ${wc} a protected, smaller slot.`,`${bp}% on ${bc} and ${wp}% on ${wc}. You do what is comfortable and dodge what matters.`);
+ if(x.avg>=85)return P(`${st}-day streak. 7-day execution ${x.avg}%. Strongest: ${bc} at ${bp}%. Hold the line.`,`Steady work: ${x.avg}% this week with ${bc} leading at ${bp}%. Protect this rhythm.`,`${x.avg}% is the minimum for someone serious. ${bc} is carrying you. Do not get comfortable.`);
+ return P(`7-day execution ${x.avg}%. Target 85%+. Lock your first block on time tomorrow.`,`You are at ${x.avg}% this week. Small, on-time wins build momentum.`,`${x.avg}%. Mediocre. Stop negotiating with your schedule.`)}
+function dailyBlocks(){const l=S.logs[T()];return l?l.blocks:[]}
+/* ---------- views ---------- */
+function vToday(){const l=S.logs[T()],d=new Date();let h=`<div class="r sp"><div><div class="m g">${D[d.getDay()]} ${T()}</div><b>${esc(S.set.name||'Operator')}</b></div><div class="m g">${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</div></div>`;
+ if(!l)return h+`<div class="c" style="margin-top:12px"><b>No routine scheduled today.</b><div class="g">Build or import a routine in the Routines tab. It applies to every day assigned to that profile.</div></div>`;
+ const s=sc(l),C=2*Math.PI*26,n=nowM();
+ h+=`<div class="c r" style="margin-top:12px"><svg width="70" height="70" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#27272A" stroke-width="6"/><circle cx="32" cy="32" r="26" fill="none" stroke="${l.fz?'#8B5CF6':'#10B981'}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C*s/100} ${C}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" fill="#FAFAFA" font-size="15" class="m">${s}%</text></svg>
+ <div style="flex:1"><div class="m">STREAK <b>${streak()}</b>d &nbsp; TOKENS <b style="color:var(--fz)">${S.set.tokens}</b>/2</div><div class="g">${l.lock?'LOCKED':l.fz?'FROZEN':'LIVE LEDGER'}</div>
+ <div class="r" style="margin-top:6px"><button class="chip ${l.fat?'on':''}" data-a="fat">Fatigue</button>${S.set.tokens>0&&!l.fz&&!l.lock?'<button class="chip" data-a="fz">Freeze day</button>':''}</div></div></div>`;
+ h+=`<div class="c" style="border-color:#164e63"><span class="g">COACH · ${S.set.persona}</span><div style="margin-top:4px">${esc(coach())}</div></div>`;
+ const ai=l.blocks.findIndex(b=>b.st=='PEND'&&n>=tm(b.s)&&n<=tm(b.e)),ni=l.blocks.findIndex(b=>b.st=='PEND'&&n<tm(b.s)),hi=ai>=0?ai:ni;
+ if(hi>=0){const b=l.blocks[hi],act=hi==ai,tgt=tm(b.e)*60,st=tm(b.s)*60,secs=(act?tgt:st)-n*60;
+  h+=`<div class="c" style="border-color:${act?'var(--ac)':'var(--bd)'}"><div class="r sp"><span class="tag" style="color:${act?'var(--ac)':'var(--t2)'}">${act?'ACTIVE WINDOW':'NEXT'}</span><span class="g">${b.s}–${b.e} · ${b.c}</span></div><div style="font-size:19px;font-weight:600;margin:6px 0">${esc(bt(b))}</div>
+  <div class="m" style="font-size:28px;color:${act?'var(--ac)':'var(--t2)'}">${fmt(secs)}</div>
+  ${act?`<div class="r" style="margin-top:10px"><button data-a="focus" data-i="${hi}">${run===hi?'■ Stop timer':'▶ Focus timer'}</button><span class="m g">${fmt(b.f)}</span><button class="p" data-a="done" data-i="${hi}" style="margin-left:auto">Complete</button></div>`:''}</div>`}
+ h+='<h2>Timeline</h2><div class="c" style="padding:4px 12px">';
+ const col={DONE:'var(--ok)',MISS:'var(--br)',PEND:'var(--t2)',SKIP:'var(--fz)'};
+ l.blocks.forEach((b,i)=>{const act=b.st=='PEND'&&n>=tm(b.s),late=act&&n>tm(b.e),c=late?'var(--wn)':act?'var(--ac)':col[b.st],lab=late&&b.st=='PEND'?'DRIFTING':{DONE:'EXECUTED',MISS:'BREACH',PEND:act?'ACTIVE':'PENDING',SKIP:'FROZEN'}[b.st];
+  h+=`<div class="row"><div class="dot" style="background:${c}"></div><div style="flex:1;min-width:0"><div>${esc(bt(b))}${l.fat&&(b.c=='FITNESS'||b.c=='SPORTS')?' <span class="tag" style="color:var(--fz)">RECOVERY</span>':''}</div><div class="g m">${b.s}–${b.e} · ${M[b.m[0]]||b.m}${b.note?'<br>↳ '+esc(b.note):''}</div></div>
+  ${act&&b.st=='PEND'?`<button class="p chip" data-a="done" data-i="${i}">Done</button>`:`<span class="tag" style="color:${c}">${lab}</span>`}</div>`});
+ return h+'</div>'}
+function bpCards(){return Object.keys(BP).map(k=>`<button style="width:100%;margin-top:6px;text-align:left" data-a="bp" data-p="${k}">${k} <span class="g">· ${BP[k].length} blocks</span></button>`).join('')}
+function vRoutines(){let h='';const lk=edLocked();
+ if(!S.profiles.length)h+=`<div class="c"><b>Initialize LOCKIN OS</b><div class="g" style="margin:4px 0 8px">Zero hardcoded routines. Name yourself, then build from scratch or import a blueprint.</div><input data-c="name" placeholder="Your name" value="${esc(S.set.name)}"><h2>Starter blueprints</h2>${bpCards()}<button class="p" style="width:100%;margin-top:10px" data-a="scratch">Build from scratch</button></div>`;
+ else{h+=`<div class="c g">${lk?'Today’s schedule is locked. Changes apply from tomorrow.':'Edits are free until 15 min after your first block starts today, then lock for today.'} Past days are read-only.</div>`;
+  S.profiles.forEach(p=>{h+=`<div class="c pc" data-pid="${p.id}"><div class="r sp"><input data-c="pname" data-p="${p.id}" value="${esc(p.name)}" style="font-weight:600"><button class="x" data-a="delp" data-p="${p.id}">✕</button></div><div class="r" style="margin:8px 0;flex-wrap:wrap">${D.map((x,i)=>`<button class="chip ${p.days.includes(i)?'on':''}" data-a="day" data-p="${p.id}" data-i="${i}">${x}</button>`).join('')}</div>`;
+   p.blocks.slice().sort((a,b)=>tm(a.s)-tm(b.s)).forEach(b=>{h+=`<div class="row"><div class="dot" style="background:${CC[b.cat]}"></div><div style="flex:1"><div>${esc(b.title)}</div><div class="g m">${b.s}–${b.e} · ${b.cat} · ${M[b.mode[0]]||b.mode} · grace ${b.g}m</div></div><button class="x chip" data-a="delb" data-p="${p.id}" data-i="${b.id}">✕</button></div>`});
+   h+=`<h2>Add block (${p.blocks.length}/8)</h2><input name="t" placeholder="Title"><div class="r" style="margin:6px 0"><input name="s" type="time" value="06:00"><input name="e" type="time" value="07:00"><input name="g" type="number" value="30" title="Grace minutes"></div><div class="r"><select name="c">${CATS.map(c=>`<option>${c}</option>`).join('')}</select><select name="m">${Object.values(M).map(c=>`<option>${c}</option>`).join('')}</select></div><input name="vr" placeholder="Day variants: Mon=Push, Tue=Pull" style="margin:6px 0"><button class="p" data-a="addb" data-p="${p.id}" style="width:100%">Add block</button></div>`});
+  h+=`<button data-a="newp" style="width:100%;margin-bottom:6px">+ New day profile</button><h2>Import blueprint as new profile</h2>${bpCards()}`}
+ return h}
+function vAnalytics(){const ks=Object.keys(S.logs).sort(),t=new Date();let h='<h2>90-day consistency</h2><div class="c"><div class="hm">';
+ const f=new Date(t);f.setDate(t.getDate()-89);for(let i=0;i<f.getDay();i++)h+='<i style="visibility:hidden"></i>';
+ for(let i=0;i<90;i++){const x=new Date(f);x.setDate(f.getDate()+i);const k=ds(x),l=S.logs[k];let c='';if(l){const s=sc(l);c=l.fz?'#8B5CF6':s>0?`rgba(16,185,129,${.2+s/125})`:l.lock?'#4c1d1d':''}h+=`<i title="${k}${l?' '+sc(l)+'%':''}" ${c?`style="background:${c}"`:''}></i>`}
+ h+='</div></div><h2>Planned vs executed · 7 days</h2><div class="c"><div class="bars">';
+ for(let i=6;i>=0;i--){const x=new Date(t);x.setDate(t.getDate()-i);const l=S.logs[ds(x)],p=l?l.blocks.length:0,d=l?l.blocks.filter(b=>b.st=='DONE').length:0;h+=`<div title="${ds(x)}"><i style="height:${p*14}px;background:#3f3f46"></i><i style="height:${d*14}px;background:var(--ok)"></i></div>`}
+ h+='</div><div class="g" style="margin-top:6px">Grey: planned · Green: executed</div></div><h2>Category balance</h2><div class="c">';
+ const cat={};ks.forEach(k=>S.logs[k].blocks.forEach(b=>{if(b.st=='SKIP'||b.st=='PEND')return;const c=cat[b.c]=cat[b.c]||[0,0];c[1]++;if(b.st=='DONE')c[0]++}));
+ const ce=Object.entries(cat);h+=ce.length?ce.map(([c,a])=>{const p=Math.round(100*a[0]/a[1]);return`<div class="g m" style="margin-top:6px">${c} ${p}%</div><div class="bar"><i style="width:${p}%;background:${CC[c]}"></i></div>`}).join(''):'<span class="g">No data yet.</span>';
+ let a1=[],a0=[];ks.forEach(k=>{const l=S.logs[k];if(!l.lock||l.fz||!l.blocks.length)return;(l.blocks[0].st=='DONE'?a1:a0).push(sc(l))});const av=a=>Math.round(a.reduce((x,y)=>x+y,0)/a.length);
+ h+='</div><h2>Correlation</h2><div class="c">'+(a1.length&&a0.length?`When you complete your first block, your day averages <b class="m">${av(a1)}%</b> vs <b class="m">${av(a0)}%</b> when you miss it.`:'<span class="g">Needs days with both outcomes for the first block.</span>')+'</div><h2>Proof-of-Work journal</h2><input id="qs" placeholder="Search notes" value="'+esc(q)+'"><div id="jl" style="margin-top:8px">'+journal()+'</div>';return h}
+function journal(){const o=[];Object.keys(S.logs).sort().reverse().forEach(k=>S.logs[k].blocks.forEach(b=>{if(b.note&&(!q||(b.note+b.t).toLowerCase().includes(q.toLowerCase())))o.push(`<div class="c"><span class="g m">${k} · ${esc(b.t)}</span><div>${esc(b.note)}</div></div>`)}));return o.join('')||'<span class="g">No proof logs yet.</span>'}
+function vCoach(){const x=tel();let h=`<div class="r">${[['COMMANDER','Commander'],['MENTOR','Mentor'],['BRUTAL','Brutal']].map(([k,n])=>`<button class="chip ${S.set.persona==k?'on':''}" data-a="persona" data-p="${k}">${n}</button>`).join('')}</div><h2>Current read</h2><div class="c">${esc(coach())}</div><h2>Weekly debrief</h2>`;
+ if(!x.n)return h+'<div class="c g">Available after your first day locks.</div>';
+ const[bc,bp]=x.cr[0],[wc,wp]=x.cr[x.cr.length-1];
+ return h+`<div class="c"><div class="m">EXECUTION SCORE <b>${x.avg}</b></div><div style="margin-top:6px">Top habit: <b>${bc}</b> (${bp}%)<br>Biggest leak: <b>${wc}</b> (${wp}%)${x.dr?`<br>Repeat miss: <b>${esc(x.dr.t)}</b> (${x.dr.n}×)`:''}</div><div class="g" style="margin-top:8px">Next-week targets<br>1. Lift ${wc} above ${Math.min(100,wp+15)}%<br>2. ${x.dr?'Shrink or move “'+esc(x.dr.t)+'”':'Start your first block on time daily'}<br>3. Write proof on every block</div></div><div class="c g">Coach messages are generated on-device from your telemetry. LLM-powered coaching and chat need a backend, so they are not in this build.</div>`}
+function vSquads(){return`<div class="c"><b>Accountability Squads</b><div class="g" style="margin-top:4px">Private 2–5 person pacts with live execution rings need cloud sync and auth (Phase 5 of the spec). This build is local-first, so squads are not active.</div></div>`}
+const VS={today:vToday,routines:vRoutines,analytics:vAnalytics,coach:vCoach,squads:vSquads};
+function render(){document.getElementById('app').innerHTML=VS[v]();document.getElementById('nv').innerHTML=[['today','Today'],['routines','Routines'],['analytics','Stats'],['coach','Coach'],['squads','Squads']].map(([k,n])=>`<button class="${v==k?'on':''}" data-a="tab" data-p="${k}">${n}</button>`).join('')}
+function rmodal(){const e=document.getElementById('md');if(!modal){e.innerHTML='';return}let b='';
+ if(modal.k=='proof')b=`<b>Proof of work</b><div class="g" style="margin:4px 0 8px">One line on what you produced (min 10 characters).</div><textarea id="pf" rows="3"></textarea><div class="r" style="margin-top:10px"><button data-a="mc">Cancel</button><button class="p" data-a="pok" style="margin-left:auto">Lock it in</button></div>`;
+ if(modal.k=='alarm')b=`<b style="color:var(--br)">ALARM · ${esc(bt(dailyBlocks()[modal.i]))}</b><div class="m" style="font-size:26px;margin:12px 0">${ch[0]} × ${ch[1]} = ?</div><input id="an" inputmode="numeric" placeholder="Answer to dismiss"><button class="p" data-a="aok" style="width:100%;margin-top:10px">Dismiss</button>`;
+ if(modal.k=='fz')b=`<b>Spend 1 Freeze Token?</b><div class="g" style="margin:4px 0 10px">Today is marked FROZEN. Your streak is preserved and pending blocks are excluded from scoring. This cannot be undone.</div><div class="r"><button data-a="mc">Cancel</button><button class="p" data-a="fzok" style="margin-left:auto;background:var(--fz);border-color:var(--fz);color:#fff">Freeze</button></div>`;
+ e.innerHTML=`<div class="ov"><div>${b}</div></div>`}
+function finish(i,note){const b=dailyBlocks()[i];b.st='DONE';b.note=note||'';if(run==i){run=null}save();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}
+const A={tab(i,p){v=p;render()},
+ done(i){const l=S.logs[T()],b=l.blocks[i],n=nowM(),m=l.fat&&(b.c=='FITNESS'||b.c=='SPORTS')?'STANDARD':b.m;
+  if(b.st!='PEND')return;if(n<tm(b.s))return toast('Window has not opened yet');
+  if(m=='TIMER_LOCKED'&&b.f<0.8*(tm(b.e)-tm(b.s))*60)return toast('Run the focus timer for 80% of the block');
+  if(m=='PROOF_REQUIRED'){modal={k:'proof',i};rmodal();return}finish(i);render()},
+ pok(){const t=document.getElementById('pf').value.trim();if(t.length<10)return toast('Minimum 10 characters');finish(modal.i,t);modal=null;rmodal();render()},
+ mc(){modal=null;rmodal()},fat(){const l=S.logs[T()];l.fat=l.fat?0:1;save();render()},
+ focus(i){run=run===i?null:i;save();render()},fz(){modal={k:'fz'};rmodal()},
+ fzok(){const l=S.logs[T()];l.fz=1;l.blocks.forEach(b=>{if(b.st=='PEND')b.st='SKIP'});S.set.tokens--;modal=null;save();rmodal();render()},
+ aok(){const a=+document.getElementById('an').value;if(a!==ch[0]*ch[1])return toast('Wrong. Try again');dailyBlocks()[modal.i].ack=1;modal=null;save();rmodal();render()},
+ persona(i,p){S.set.persona=p;save();render()},
+ bp(i,p){S.profiles.push({id:id(),name:p,days:[1,2,3,4,5,6].filter(d=>!S.profiles.some(x=>x.days.includes(d))),blocks:BP[p].map(b=>({id:id(),title:b[0],cat:b[1],s:b[2],e:b[3],g:30,mode:M[b[4]],vr:{}}))});changed();render()},
+ scratch(){S.profiles.push({id:id(),name:'Weekday',days:[1,2,3,4,5],blocks:[]});save();render()},
+ newp(){S.profiles.push({id:id(),name:'New profile',days:[],blocks:[]});save();render()},
+ delp(i,p){S.profiles=S.profiles.filter(x=>x.id!=p);changed();render()},
+ day(i,p){S.profiles.forEach(x=>{if(x.id==p)x.days=x.days.includes(i)?x.days.filter(d=>d!=i):x.days.concat(i);else x.days=x.days.filter(d=>d!=i)});changed();render()},
+ delb(i,p,el){const x=S.profiles.find(y=>y.id==p);x.blocks=x.blocks.filter(b=>b.id!=el.dataset.i);changed();render()},
+ addb(i,p,el){const x=S.profiles.find(y=>y.id==p),c=el.closest('.pc'),f=n=>c.querySelector(`[name=${n}]`).value,t=f('t').trim();
+  if(!t)return toast('Title required');if(x.blocks.length>=8)return toast('Max 8 blocks per day');if(!f('s')||!f('e')||tm(f('e'))<=tm(f('s')))return toast('End must be after start');
+  const vr={};f('vr').split(',').forEach(s=>{const[a,b]=s.split('=');const d=a&&D.indexOf(a.trim().toUpperCase().slice(0,3));if(b&&d>=0)vr[d]=b.trim()});
+  x.blocks.push({id:id(),title:t,cat:f('c'),s:f('s'),e:f('e'),g:Math.max(0,+f('g')||0),mode:f('m'),vr});changed();render()}};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el&&A[el.dataset.a])A[el.dataset.a](+el.dataset.i,el.dataset.p,el)});
+document.addEventListener('change',e=>{const t=e.target,c=t.dataset.c;if(c=='name'){S.set.name=t.value.trim();save()}if(c=='pname'){S.profiles.find(x=>x.id==t.dataset.p).name=t.value;save()}});
+document.addEventListener('input',e=>{if(e.target.id=='qs'){q=e.target.value;document.getElementById('jl').innerHTML=journal()}});
+function tick(){const l=S.logs[T()];if(!l){if(profFor(new Date().getDay()))boot();return}
+ sweep();if(run!=null&&l.blocks[run]&&l.blocks[run].st=='PEND'){l.blocks[run].f++;if(l.blocks[run].f%10==0)save()}else run=null;
+ if(!modal){const n=nowM(),i=l.blocks.findIndex(b=>b.m=='ALARM_CHALLENGE'&&!b.ack&&b.st=='PEND'&&n>=tm(b.s)&&n<tm(b.e));if(i>=0&&!l.fz){ch=[2+Math.floor(Math.random()*10),3+Math.floor(Math.random()*9)];modal={k:'alarm',i};rmodal()}}
+ if(v=='today'&&!modal&&!document.activeElement.closest('#app input,#app textarea'))render()}
+function boot(){lockPast();snap();sweep();save();render()}
+boot();setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)boot()});
+</script></body></html>
